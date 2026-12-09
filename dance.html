@@ -1,0 +1,2646 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Studio Bloom | ダンススクール運営・出欠・スケジュール管理</title>
+  <!-- Google Fonts: Zen Maru Gothic & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2canvas for Instagram Image Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'sans-serif'],
+            round: ['"Zen Maru Gothic"', 'sans-serif'],
+          },
+          colors: {
+            coral: {
+              50: '#FFF5F3',
+              100: '#FFE6E1',
+              200: '#FFD0C7',
+              400: '#FF8A75',
+              500: '#FF6B52',
+              600: '#E8523A',
+            },
+            teal: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              500: '#14B8A6',
+              600: '#0D9488',
+              700: '#0F766E',
+            },
+            sunny: {
+              50: '#FEFCE8',
+              100: '#FEF9C3',
+              400: '#FACC15',
+              500: '#EAB308',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: #F8FAFC;
+      color: #1E293B;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-round {
+      font-family: 'Zen Maru Gothic', sans-serif;
+    }
+    /* タブレット向けカスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    /* タップ時の心地よいフィードバック */
+    .tap-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .tap-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ==========================================
+       A4 印刷用レイアウト最適化 (@media print)
+       ========================================== */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+      body.print-portrait @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      body {
+        background: #FFFFFF !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-area-wrapper {
+        position: static !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #schedule-calendar-sheet {
+        width: 100% !important;
+        max-width: none !important;
+        border-radius: 8px !important;
+        box-shadow: none !important;
+      }
+      .calendar-cell {
+        min-height: 82px !important;
+        page-break-inside: avoid;
+      }
+      body.print-portrait .calendar-cell {
+        min-height: 115px !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 select-none sm:select-auto">
+
+  <!-- ==========================================
+       ヘッダー & 同期ステータスバー (印刷時非表示)
+       ========================================== -->
+  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- ロゴ -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-coral-500 to-sunny-400 flex items-center justify-center text-white shadow-md">
+          <i data-lucide="sparkles" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="font-round font-black text-xl sm:text-2xl tracking-tight text-slate-800 leading-none">
+            Studio <span class="text-coral-500">Bloom</span>
+          </h1>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">ダンススクール運営・出欠・保育管理</p>
+        </div>
+      </div>
+
+      <!-- 右側クイック情報 & 同期ステータス -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="sync-status-badge" onclick="switchTab('gas')" class="cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="sync-text">ローカル保存中</span>
+        </div>
+        <button onclick="manualSyncNow()" id="header-sync-btn" title="スプレッドシートと今すぐ同期" class="tap-btn hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-50 text-teal-700 hover:bg-teal-100 font-bold text-xs border border-teal-200">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span>同期</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- タブナビゲーション (タブレットで押しやすい大きめ設計) -->
+    <nav class="bg-white border-t border-slate-100 overflow-x-auto">
+      <div class="max-w-7xl mx-auto px-2 sm:px-6 flex items-stretch gap-1 sm:gap-2 py-1.5 min-w-max">
+        <button onclick="switchTab('attendance')" data-tab="attendance" class="nav-tab tap-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          <span>当日出欠・保育チェック</span>
+        </button>
+        <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-tab tap-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition">
+          <i data-lucide="calendar-days" class="w-5 h-5"></i>
+          <span>月間スケジュール表</span>
+        </button>
+        <button onclick="switchTab('instructors')" data-tab="instructors" class="nav-tab tap-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition">
+          <i data-lucide="users" class="w-5 h-5"></i>
+          <span>インストラクター当番</span>
+        </button>
+        <button onclick="switchTab('events')" data-tab="events" class="nav-tab tap-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition">
+          <i data-lucide="party-popper" class="w-5 h-5"></i>
+          <span>イベント管理</span>
+        </button>
+        <button onclick="switchTab('members')" data-tab="members" class="nav-tab tap-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition">
+          <i data-lucide="contact" class="w-5 h-5"></i>
+          <span>会員管理</span>
+          <span id="nav-member-count" class="px-2 py-0.5 text-xs rounded-full bg-slate-200 text-slate-700">15</span>
+        </button>
+        <button onclick="switchTab('gas')" data-tab="gas" class="nav-tab tap-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition">
+          <i data-lucide="sheet" class="w-5 h-5"></i>
+          <span>スプレッドシート連携</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==========================================
+       トースト通知（alert代替）
+       ========================================== -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ==========================================
+       メインコンテンツ領域
+       ========================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ======================================================
+         TAB 1: 当日出欠・保育チェック（メイン画面）
+         ====================================================== -->
+    <section id="tab-attendance" class="tab-panel space-y-6">
+      <!-- 日付 & レッスン枠セレクター -->
+      <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <!-- 日付操作 -->
+          <div class="flex items-center gap-2 sm:gap-3">
+            <button onclick="changeAttendanceDate(-1)" class="tap-btn p-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+              <i data-lucide="chevron-left" class="w-6 h-6"></i>
+            </button>
+            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5">
+              <i data-lucide="calendar" class="w-5 h-5 text-coral-500"></i>
+              <input type="date" id="att-date-input" onchange="onAttendanceDateChange()" class="bg-transparent font-bold text-lg text-slate-800 focus:outline-none">
+            </div>
+            <button onclick="changeAttendanceDate(1)" class="tap-btn p-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+              <i data-lucide="chevron-right" class="w-6 h-6"></i>
+            </button>
+            <button onclick="setAttendanceToday()" class="tap-btn px-4 py-3 rounded-2xl bg-coral-50 text-coral-600 hover:bg-coral-100 font-bold text-sm">
+              今日
+            </button>
+          </div>
+
+          <!-- 当日の開催レッスン枠タブ（ワンタップ切替） -->
+          <div id="att-slot-selector" class="flex flex-wrap items-center gap-2">
+            <!-- JSで動的生成 -->
+          </div>
+        </div>
+
+        <!-- 選択中のレッスン枠サマリーバナー -->
+        <div id="att-slot-banner" class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+      <!-- 2カラム：左＝レッスン出欠（当日飛び入りOK） / 右＝保育予約＆預かり管理 -->
+      <div id="att-workspace" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左カラム：レッスン出欠（7カラム） -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-2xl bg-coral-100 text-coral-600 flex items-center justify-center">
+                <i data-lucide="user-check" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="font-round font-bold text-lg text-slate-800">レッスン出席チェック</h2>
+                <p class="text-xs text-slate-500">会員番号・氏名で検索してワンタップ出席登録（飛び入りOK）</p>
+              </div>
+            </div>
+            <div class="bg-coral-500 text-white px-4 py-2 rounded-2xl font-round font-black text-lg shadow-sm">
+              出席 <span id="att-present-count" class="text-2xl mx-0.5">0</span> 名
+            </div>
+          </div>
+
+          <!-- 会員クイック検索＆即時登録ボックス -->
+          <div class="relative mb-4">
+            <div class="relative flex items-center">
+              <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-4"></i>
+              <input type="text" id="att-member-search" oninput="renderAttendanceCandidateList()" placeholder="会員番号 (例: M001) または 氏名・フリガナを入力..." class="w-full pl-12 pr-12 py-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-coral-400 focus:bg-white text-base font-medium focus:outline-none transition">
+              <button onclick="clearAttSearch()" id="att-search-clear" class="hidden absolute right-3 p-1.5 rounded-xl bg-slate-200 text-slate-600">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <!-- 検索候補リスト -->
+            <div id="att-candidate-list" class="mt-2 max-h-60 overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 hidden">
+              <!-- JSで動的生成 -->
+            </div>
+          </div>
+
+          <!-- 有効期限切れ警告確認バー（期限切れ会員タップ時に表示） -->
+          <div id="att-expired-warning-box" class="hidden mb-4 p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-2.5">
+              <i data-lucide="alert-triangle" class="w-6 h-6 text-amber-600 shrink-0 mt-0.5"></i>
+              <div>
+                <p class="font-bold text-amber-900 text-sm" id="att-expired-warning-title">有効期限が切れています</p>
+                <p class="text-xs text-amber-700 mt-0.5">このまま本日の出席として登録しますか？（受付で更新案内を行ってください）</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="cancelExpiredAttend()" class="tap-btn px-3 py-2 rounded-xl bg-white border border-amber-300 text-amber-800 font-bold text-xs">キャンセル</button>
+              <button onclick="confirmExpiredAttend()" class="tap-btn px-4 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs shadow-sm">確認して出席登録</button>
+            </div>
+          </div>
+
+          <!-- 当日出席済みメンバーリスト -->
+          <div class="flex-1">
+            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">本日の出席済みメンバー</h3>
+            <div id="att-present-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+              <!-- JSで動的生成 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 右カラム：保育予約＆お預かり管理（5カラム） -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-2xl bg-teal-100 text-teal-600 flex items-center justify-center">
+                <i data-lucide="baby" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="font-round font-bold text-lg text-slate-800">保育利用・お預かり管理</h2>
+                <p class="text-xs text-slate-500">事前予約制・登園/降園ワンタップチェック</p>
+              </div>
+            </div>
+            <!-- 残り保育枠バッジ -->
+            <div id="childcare-capacity-badge" class="px-3.5 py-2 rounded-2xl bg-teal-50 border border-teal-200 text-teal-800 text-right">
+              <!-- JSで動的生成 -->
+            </div>
+          </div>
+
+          <!-- 保育利用不可クラス時のメッセージ -->
+          <div id="childcare-disabled-notice" class="hidden flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+            <i data-lucide="ban" class="w-10 h-10 text-slate-300 mb-2"></i>
+            <p class="font-bold text-slate-600">このレッスン枠は保育対応対象外です</p>
+            <p class="text-xs text-slate-400 mt-1">保育対応枠のレッスンを選択すると予約・チェックができます</p>
+          </div>
+
+          <!-- 保育対応時の操作エリア -->
+          <div id="childcare-active-area" class="flex-1 flex flex-col">
+            <!-- 保育新規予約追加バー -->
+            <div class="bg-teal-50/70 p-3.5 rounded-2xl border border-teal-100 mb-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-teal-800">＋ 保育予約を追加（保育利用「あり」の会員）</span>
+                <button onclick="openCapacityModal()" class="text-xs font-bold text-teal-600 underline hover:text-teal-800">定員変更</button>
+              </div>
+              <div class="flex gap-2">
+                <select id="childcare-member-select" class="flex-1 bg-white border border-teal-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:border-teal-500">
+                  <!-- JSで動的生成 -->
+                </select>
+                <button onclick="addChildcareBooking()" class="tap-btn px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shrink-0 shadow-sm">
+                  予約追加
+                </button>
+              </div>
+            </div>
+
+            <!-- 保育予約リスト -->
+            <div class="flex-1">
+              <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">保育予約リスト（ステータスをタップで切替）</h3>
+              <div id="childcare-booking-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                <!-- JSで動的生成 -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ======================================================
+         TAB 2: 月間スケジュール表（自動生成・A4印刷・インスタ書き出し）
+         ====================================================== -->
+    <section id="tab-schedule" class="tab-panel hidden space-y-5">
+      <!-- コントロールバー（印刷時非表示） -->
+      <div class="no-print bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- 年月切替 -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button onclick="changeScheduleMonth(-1)" class="tap-btn p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <div class="px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 font-round font-black text-xl text-slate-800 min-w-[160px] text-center" id="sched-month-label">
+            2026年 12月
+          </div>
+          <button onclick="changeScheduleMonth(1)" class="tap-btn p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+          </button>
+          <button onclick="resetScheduleCurrentMonth()" class="tap-btn px-3 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs hover:bg-slate-200">
+            今月
+          </button>
+        </div>
+
+        <!-- 出力アクションボタン群 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- A4印刷ボタン -->
+          <div class="flex items-center bg-slate-100 p-1 rounded-2xl">
+            <button onclick="printSchedule('landscape')" class="tap-btn flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-slate-800 shadow-sm font-bold text-xs hover:bg-slate-50">
+              <i data-lucide="printer" class="w-4 h-4 text-coral-500"></i>
+              <span>A4横 印刷/PDF</span>
+            </button>
+            <button onclick="printSchedule('portrait')" class="tap-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-slate-600 font-bold text-xs hover:text-slate-900">
+              <span>A4縦</span>
+            </button>
+          </div>
+
+          <!-- Instagram画像書き出しボタン -->
+          <button onclick="exportInstagramImage('square')" class="tap-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 via-coral-500 to-sunny-500 text-white font-bold text-xs shadow-sm">
+            <i data-lucide="instagram" class="w-4 h-4"></i>
+            <span>インスタ画像 (1:1)</span>
+          </button>
+          <button onclick="exportInstagramImage('portrait')" class="tap-btn flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-800 text-white font-bold text-xs shadow-sm hover:bg-slate-700">
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+            <span>縦長 (4:5)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- カレンダーシート本体（印刷・画像キャプチャ対象） -->
+      <div id="print-area-wrapper" class="overflow-x-auto pb-4">
+        <div id="schedule-calendar-sheet" class="bg-white rounded-3xl p-5 sm:p-8 shadow-md border border-slate-200 min-w-[900px] mx-auto">
+          <!-- シートヘッダー（SNS映え・配布用デザイン） -->
+          <div class="flex items-end justify-between border-b-4 border-coral-400 pb-4 mb-4">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-coral-50 text-coral-600 font-bold text-xs mb-1">
+                <span>DANCE STUDIO BLOOM</span>
+                <span>•</span>
+                <span>LESSON SCHEDULE</span>
+              </div>
+              <h2 id="sheet-title-month" class="font-round font-black text-3xl sm:text-4xl text-slate-800 tracking-tight">
+                2026年12月 レッスンスケジュール
+              </h2>
+            </div>
+            <!-- 凡例＆インストラクター一覧 -->
+            <div class="text-right space-y-1.5">
+              <div id="sheet-instructor-legend" class="flex flex-wrap justify-end gap-1.5">
+                <!-- JSで動的生成 -->
+              </div>
+              <div class="flex items-center justify-end gap-3 text-[11px] font-bold text-slate-500">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>保育対応あり</span>
+                <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">代行</span>インストラクター変更</span>
+                <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">休講</span>お休み</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 曜日ヘッダー -->
+          <div class="grid grid-cols-7 gap-1.5 mb-1.5 text-center font-round font-bold text-sm">
+            <div class="py-2 rounded-xl bg-rose-50 text-rose-600">日 SUN</div>
+            <div class="py-2 rounded-xl bg-slate-100 text-slate-700">月 MON</div>
+            <div class="py-2 rounded-xl bg-slate-100 text-slate-700">火 TUE</div>
+            <div class="py-2 rounded-xl bg-slate-100 text-slate-700">水 WED</div>
+            <div class="py-2 rounded-xl bg-slate-100 text-slate-700">木 THU</div>
+            <div class="py-2 rounded-xl bg-slate-100 text-slate-700">金 FRI</div>
+            <div class="py-2 rounded-xl bg-sky-50 text-sky-600">土 SAT</div>
+          </div>
+
+          <!-- カレンダーグリッド（7列） -->
+          <div id="schedule-calendar-grid" class="grid grid-cols-7 gap-1.5">
+            <!-- JSで動的生成 -->
+          </div>
+
+          <!-- シートフッター -->
+          <div class="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>※ 保育付きレッスンは前日までの事前予約制です。受付またはLINEにてご予約ください。</span>
+            <span class="font-round font-bold text-slate-700">Studio Bloom 運営事務局</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         TAB 3: インストラクター当番管理表
+         ====================================================== -->
+    <section id="tab-instructors" class="tab-panel hidden space-y-6">
+      <!-- インストラクター5名マスタ表示 -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="font-round font-bold text-lg text-slate-800">在籍インストラクター（5名体制）</h2>
+            <p class="text-xs text-slate-500">カラーラベルは月間スケジュール表に自動反映されます</p>
+          </div>
+          <button onclick="openInstructorModal()" class="tap-btn self-start sm:self-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5">
+            <i data-lucide="edit-3" class="w-4 h-4"></i>
+            <span>講師名・担当ジャンル編集</span>
+          </button>
+        </div>
+        <div id="instructor-cards-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+      <!-- 2カラム：左＝毎週固定レギュラーレッスン枠（週8枠） / 右＝日付別の代行・休講・時間変更 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左：レギュラーレッスン枠マスタ（7カラム） -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="font-round font-bold text-lg text-slate-800">毎週のレギュラーレッスン枠</h2>
+              <p class="text-xs text-slate-500">スタジオ1面・週8枠の基本スケジュール設定</p>
+            </div>
+            <button onclick="openRegularSlotModal()" class="tap-btn flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-coral-500 hover:bg-coral-600 text-white font-bold text-xs shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>枠を追加</span>
+            </button>
+          </div>
+
+          <div id="regular-slots-list" class="space-y-2.5">
+            <!-- JSで動的生成 -->
+          </div>
+        </div>
+
+        <!-- 右：日付別の代行・休講・時間変更（5カラム） -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="font-round font-bold text-lg text-slate-800">代行・休講・時間変更</h2>
+              <p class="text-xs text-slate-500">特定日のイレギュラー調整を登録</p>
+            </div>
+            <button onclick="openOverrideModal()" class="tap-btn flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-sm">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+              <span>調整を登録</span>
+            </button>
+          </div>
+
+          <div id="overrides-list" class="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
+            <!-- JSで動的生成 -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ======================================================
+         TAB 4: イベント管理表
+         ====================================================== -->
+    <section id="tab-events" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 class="font-round font-bold text-xl text-slate-800">スクールイベント・休館日管理</h2>
+            <p class="text-xs text-slate-500 mt-0.5">登録したイベントや休館日は「月間スケジュール表」に自動統合され、休講扱い設定時はレギュラー枠を自動休講にします</p>
+          </div>
+          <button onclick="openEventModal()" class="tap-btn flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-coral-500 hover:bg-coral-600 text-white font-bold text-sm shadow-sm shrink-0">
+            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+            <span>新規イベント・休館日を登録</span>
+          </button>
+        </div>
+
+        <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         TAB 5: 会員管理（約200名対応・全項目横断検索）
+         ====================================================== -->
+    <section id="tab-members" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+        <!-- ヘッダー & 新規登録 -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 class="font-round font-bold text-xl text-slate-800">会員マスタ管理</h2>
+            <p class="text-xs text-slate-500 mt-0.5">会員番号・氏名・フリガナ・入会日・有効期限・保育利用・備考の全項目をリアルタイム横断検索</p>
+          </div>
+          <button onclick="openMemberModal()" class="tap-btn flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-coral-500 hover:bg-coral-600 text-white font-bold text-sm shadow-sm shrink-0">
+            <i data-lucide="user-plus" class="w-5 h-5"></i>
+            <span>新規会員登録</span>
+          </button>
+        </div>
+
+        <!-- 検索バー & ワンタップフィルタボタン -->
+        <div class="flex flex-col lg:flex-row gap-3 mb-5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="member-search-input" oninput="renderMembersTable()" placeholder="全項目検索（例: M003 / 佐藤 / サトウ / 2026-05 / あり / 腰痛 など）..." class="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-coral-400 focus:bg-white text-sm font-medium focus:outline-none">
+            <button onclick="document.getElementById('member-search-input').value=''; renderMembersTable();" class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-600">
+              <i data-lucide="x-circle" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <!-- ワンタップ絞り込みチップ -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="setMemberFilter('all')" data-mfilter="all" class="mfilter-btn tap-btn px-4 py-3 rounded-2xl font-bold text-xs border transition">
+              すべて表示 (<span id="mcount-all">0</span>)
+            </button>
+            <button onclick="setMemberFilter('expiring')" data-mfilter="expiring" class="mfilter-btn tap-btn flex items-center gap-1.5 px-4 py-3 rounded-2xl font-bold text-xs border transition">
+              <i data-lucide="alert-circle" class="w-4 h-4"></i>
+              <span>期限切れ・30日以内 (<span id="mcount-expiring">0</span>)</span>
+            </button>
+            <button onclick="setMemberFilter('childcare')" data-mfilter="childcare" class="mfilter-btn tap-btn flex items-center gap-1.5 px-4 py-3 rounded-2xl font-bold text-xs border transition">
+              <i data-lucide="baby" class="w-4 h-4"></i>
+              <span>保育利用あり (<span id="mcount-childcare">0</span>)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 会員リストテーブル（タブレット横スクロール対応） -->
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full text-left border-collapse min-w-[820px]">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
+                <th class="py-3.5 px-4">会員番号</th>
+                <th class="py-3.5 px-4">氏名 / フリガナ</th>
+                <th class="py-3.5 px-4">入会年月日</th>
+                <th class="py-3.5 px-4">有効期限</th>
+                <th class="py-3.5 px-4 text-center">保育利用</th>
+                <th class="py-3.5 px-4">備考</th>
+                <th class="py-3.5 px-4 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="members-table-body" class="divide-y divide-slate-100 text-sm">
+              <!-- JSで動的生成 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         TAB 6: スプレッドシート連携設定（GAS）
+         ====================================================== -->
+    <section id="tab-gas" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左：接続設定＆同期アクション（6カラム） -->
+        <div class="lg:col-span-6 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80 space-y-5">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-teal-100 text-teal-600 flex items-center justify-center">
+              <i data-lucide="database" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h2 class="font-round font-bold text-xl text-slate-800">Googleスプレッドシート連携</h2>
+              <p class="text-xs text-slate-500">Google Apps Script (GAS) 経由で6シートとクラウド同期します</p>
+            </div>
+          </div>
+
+          <!-- WebアプリURL入力 -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">GAS Webアプリ URL（https://script.google.com/macros/s/.../exec）</label>
+            <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-300 text-sm focus:outline-none focus:border-teal-500">
+          </div>
+
+          <!-- 自動同期トグル -->
+          <div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200">
+            <div>
+              <p class="font-bold text-sm text-slate-800">変更時の自動保存（バックグラウンド同期）</p>
+              <p class="text-xs text-slate-500">出欠チェックや会員編集のたびに自動でスプレッドシートへ送信します</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="gas-autosync-toggle" onchange="saveGasSettings()" class="sr-only peer">
+              <div class="w-12 h-7 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-teal-600"></div>
+            </label>
+          </div>
+
+          <!-- 保存・読込・書込ボタン -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+            <button onclick="saveGasSettings(true)" class="tap-btn py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>URL設定を保存</span>
+            </button>
+            <button onclick="loadFromGoogleSheets()" class="tap-btn py-3.5 px-4 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="cloud-download" class="w-4 h-4"></i>
+              <span>シートから全データ読込</span>
+            </button>
+            <button onclick="saveToGoogleSheets()" class="tap-btn py-3.5 px-4 rounded-2xl bg-coral-500 hover:bg-coral-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+              <span>シートへ全データ保存</span>
+            </button>
+          </div>
+
+          <!-- デモデータ初期化 -->
+          <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+            <span class="text-xs text-slate-400">動作確認用の初期プリセットデータに戻す場合：</span>
+            <button onclick="resetDemoData()" class="tap-btn px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold text-xs">
+              初期データにリセット
+            </button>
+          </div>
+        </div>
+
+        <!-- 右：コピペ用 GAS スクリプト表示パネル（6カラム） -->
+        <div class="lg:col-span-6 bg-slate-900 text-slate-100 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="font-round font-bold text-base text-white flex items-center gap-2">
+                <i data-lucide="code-2" class="w-5 h-5 text-sunny-400"></i>
+                <span>スプレッドシート貼り付け用 GASコード</span>
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">拡張機能 &gt; Apps Script に貼り付けて「ウェブアプリ（全員にアクセス許可）」としてデプロイ</p>
+            </div>
+            <button onclick="copyGasCode()" class="tap-btn flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sunny-400 hover:bg-sunny-500 text-slate-900 font-bold text-xs shrink-0">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span>コードをコピー</span>
+            </button>
+          </div>
+
+          <pre id="gas-script-code" class="flex-1 bg-slate-950 rounded-2xl p-4 text-[11px] leading-relaxed font-mono text-emerald-300 overflow-auto max-h-[380px] border border-slate-800 select-all"></pre>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==========================================
+       モーダルダイアログ群
+       ========================================== -->
+  
+  <!-- 1. 会員登録・編集モーダル -->
+  <div id="modal-member" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="modal-member-title" class="font-round font-bold text-lg text-slate-800">新規会員登録</h3>
+        <button onclick="closeModal('modal-member')" class="p-2 rounded-xl bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-member" onsubmit="submitMemberForm(event)" class="space-y-3.5">
+        <input type="hidden" id="m-edit-original-id">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">会員番号 *</label>
+            <input type="text" id="m-id" required placeholder="M016" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">保育利用有無 *</label>
+            <select id="m-childcare" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+              <option value="なし">なし</option>
+              <option value="あり">あり（保育利用対象）</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">氏名 *</label>
+            <input type="text" id="m-name" required placeholder="山田 花子" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">フリガナ *</label>
+            <input type="text" id="m-kana" required placeholder="ヤマダ ハナコ" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">入会年月日 *</label>
+            <input type="date" id="m-joinDate" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">有効期限 *</label>
+            <input type="date" id="m-expiryDate" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">備考（お子様年齢・アレルギー・連絡事項など）</label>
+          <input type="text" id="m-notes" placeholder="例：お子様1歳半、月謝コース" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-member')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">キャンセル</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-coral-500 text-white font-bold text-sm shadow-sm">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. レギュラーレッスン枠登録・編集モーダル -->
+  <div id="modal-regular-slot" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="modal-slot-title" class="font-round font-bold text-lg text-slate-800">レギュラーレッスン枠設定</h3>
+        <button onclick="closeModal('modal-regular-slot')" class="p-2 rounded-xl bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-regular-slot" onsubmit="submitRegularSlotForm(event)" class="space-y-3.5">
+        <input type="hidden" id="rs-id">
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">曜日 *</label>
+            <select id="rs-day" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+              <option value="1">月曜日</option>
+              <option value="2">火曜日</option>
+              <option value="3">水曜日</option>
+              <option value="4">木曜日</option>
+              <option value="5">金曜日</option>
+              <option value="6">土曜日</option>
+              <option value="0">日曜日</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">開始時間 *</label>
+            <input type="time" id="rs-start" required value="10:00" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">終了時間 *</label>
+            <input type="time" id="rs-end" required value="11:00" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">クラス名 *</label>
+          <input type="text" id="rs-className" required placeholder="例：ママ＆キッズ リズムダンス" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">担当インストラクター *</label>
+            <select id="rs-instructorId" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">保育対応可否 *</label>
+            <select id="rs-childcare" onchange="toggleRsCapacityInput()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+              <option value="true">保育対応あり</option>
+              <option value="false">なし</option>
+            </select>
+          </div>
+        </div>
+        <div id="rs-capacity-row">
+          <label class="block text-xs font-bold text-slate-600 mb-1">基本保育定員（名）</label>
+          <input type="number" id="rs-capacity" min="1" max="20" value="5" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-regular-slot')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">キャンセル</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-coral-500 text-white font-bold text-sm">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. 日付別 代行・休講・時間変更モーダル -->
+  <div id="modal-override" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-round font-bold text-lg text-slate-800">代行・休講・時間変更の登録</h3>
+        <button onclick="closeModal('modal-override')" class="p-2 rounded-xl bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-override" onsubmit="submitOverrideForm(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">対象日付 *</label>
+          <input type="date" id="ov-date" required onchange="populateOverrideSlotsForDate()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">対象のレギュラーレッスン枠 *</label>
+          <select id="ov-slotId" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">調整種別 *</label>
+          <select id="ov-type" onchange="toggleOverrideFields()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+            <option value="sub">インストラクター代行</option>
+            <option value="cancel">休講</option>
+            <option value="time">時間変更（＋代行可）</option>
+          </select>
+        </div>
+        <div id="ov-sub-field">
+          <label class="block text-xs font-bold text-slate-600 mb-1">代行インストラクター</label>
+          <select id="ov-newInstructorId" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm"></select>
+        </div>
+        <div id="ov-time-field" class="hidden grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">変更後 開始時間</label>
+            <input type="time" id="ov-newStart" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">変更後 終了時間</label>
+            <input type="time" id="ov-newEnd" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">理由・メモ</label>
+          <input type="text" id="ov-note" placeholder="例：講師研修のためB先生へ代行" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-override')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">キャンセル</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-teal-600 text-white font-bold text-sm">登録する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. イベント登録・編集モーダル -->
+  <div id="modal-event" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="modal-event-title" class="font-round font-bold text-lg text-slate-800">イベント・休館日登録</h3>
+        <button onclick="closeModal('modal-event')" class="p-2 rounded-xl bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-event" onsubmit="submitEventForm(event)" class="space-y-3.5">
+        <input type="hidden" id="ev-id">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">イベント名 *</label>
+          <input type="text" id="ev-title" required placeholder="例：Winterダンス発表会 / 年末年始休館日" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">開催日 *</label>
+            <input type="date" id="ev-date" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">時間表記</label>
+            <input type="text" id="ev-time" placeholder="例：13:00〜16:00 / 終日" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">通常レッスンへの扱い *</label>
+            <select id="ev-type" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+              <option value="cancel_regular">通常レッスン休講扱い</option>
+              <option value="parallel">通常レッスンと並行開催</option>
+              <option value="closed">休館日（全レッスン休み）</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">カラーラベル</label>
+            <select id="ev-color" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-sm">
+              <option value="coral">コーラルオレンジ（発表会・特別）</option>
+              <option value="teal">ティールブルー（WS・体験会）</option>
+              <option value="sunny">サニーイエロー（キャンペーン）</option>
+              <option value="rose">ローズレッド（休館日）</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">メモ・詳細</label>
+          <input type="text" id="ev-memo" placeholder="例：市民ホールにて開催、保護者観覧自由" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-event')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">キャンセル</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-coral-500 text-white font-bold text-sm">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. インストラクター編集モーダル -->
+  <div id="modal-instructors" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-round font-bold text-lg text-slate-800">インストラクター5名 編集</h3>
+        <button onclick="closeModal('modal-instructors')" class="p-2 rounded-xl bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-instructors" onsubmit="submitInstructorsForm(event)" class="space-y-3">
+        <div id="instructors-edit-fields" class="space-y-2.5"></div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-instructors')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">キャンセル</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-coral-500 text-white font-bold text-sm">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. 保育定員変更モーダル -->
+  <div id="modal-capacity" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <h3 class="font-round font-bold text-lg text-slate-800">本日の保育定員変更</h3>
+      <p class="text-xs text-slate-500">保育スタッフの配置人数に合わせて、この日のこの枠の保育定員を調整できます。</p>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">保育定員枠（名）</label>
+        <input type="number" id="cap-input" min="1" max="20" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 font-bold text-lg">
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('modal-capacity')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">キャンセル</button>
+        <button onclick="saveDailyCapacity()" class="px-5 py-2 rounded-xl bg-teal-600 text-white font-bold text-sm">変更を適用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       JavaScript アプリケーションロジック
+       ========================================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. 初期プリセットデータ（2026年12月基準のリアルなダミーデータ）
+     * =========================================================================
+     */
+    const STORAGE_KEY = 'studio_bloom_data_v1';
+    const GAS_CONFIG_KEY = 'studio_bloom_gas_config_v1';
+
+    function getDefaultData() {
+      // 現在日付を取得（例：2026-12-04）
+      const todayStr = formatDateISO(new Date());
+      const curYear = new Date().getFullYear();
+      const curMonth = String(new Date().getMonth() + 1).padStart(2, '0');
+
+      return {
+        // インストラクター5名
+        instructors: [
+          { id: 'I1', name: 'AYAKA先生', genre: 'JAZZ / ストレッチ', color: 'coral' },
+          { id: 'I2', name: 'KENTA先生', genre: 'HIPHOP / キッズ', color: 'teal' },
+          { id: 'I3', name: 'MIHO先生', genre: 'バレエ / 産後ケア', color: 'sunny' },
+          { id: 'I4', name: 'RYO先生', genre: 'LOCK / K-POP', color: 'indigo' },
+          { id: 'I5', name: 'SORA先生', genre: 'ヨガ / ピラティス', color: 'pink' }
+        ],
+
+        // 毎週固定のレギュラーレッスン枠（週8枠）
+        regularSlots: [
+          { id: 'RS1', dayOfWeek: 1, startTime: '10:30', endTime: '11:30', className: '産後ママ・リフレッシュJAZZ', instructorId: 'I1', hasChildcare: true, defaultCapacity: 5 },
+          { id: 'RS2', dayOfWeek: 2, startTime: '10:30', endTime: '11:30', className: '姿勢改善ピラティス＆ストレッチ', instructorId: 'I5', hasChildcare: true, defaultCapacity: 5 },
+          { id: 'RS3', dayOfWeek: 2, startTime: '16:30', endTime: '17:30', className: 'キッズHIPHOP入門', instructorId: 'I2', hasChildcare: false, defaultCapacity: 0 },
+          { id: 'RS4', dayOfWeek: 3, startTime: '11:00', endTime: '12:00', className: '大人からはじめるバレエ基礎', instructorId: 'I3', hasChildcare: true, defaultCapacity: 4 },
+          { id: 'RS5', dayOfWeek: 4, startTime: '10:30', endTime: '11:30', className: 'ボディメイク・ヨガ', instructorId: 'I5', hasChildcare: true, defaultCapacity: 5 },
+          { id: 'RS6', dayOfWeek: 5, startTime: '10:30', endTime: '11:30', className: 'ママ＆ベビー リズムダンス', instructorId: 'I1', hasChildcare: true, defaultCapacity: 6 },
+          { id: 'RS7', dayOfWeek: 5, startTime: '18:00', endTime: '19:00', className: 'K-POP 完コピクラス', instructorId: 'I4', hasChildcare: false, defaultCapacity: 0 },
+          { id: 'RS8', dayOfWeek: 6, startTime: '10:00', endTime: '11:00', className: '親子で楽しむストリートダンス', instructorId: 'I2', hasChildcare: false, defaultCapacity: 0 }
+        ],
+
+        // 日付別の代行・休講・時間変更
+        overrides: [
+          { id: 'OV1', date: `${curYear}-${curMonth}-10`, slotId: 'RS5', type: 'sub', newInstructorId: 'I3', newStartTime: '', newEndTime: '', note: 'SORA先生研修のためMIHO先生へ代行' },
+          { id: 'OV2', date: `${curYear}-${curMonth}-18`, slotId: 'RS7', type: 'cancel', newInstructorId: '', newStartTime: '', newEndTime: '', note: 'RYO先生外部イベント出演のため休講' },
+          { id: 'OV3', date: `${curYear}-${curMonth}-22`, slotId: 'RS2', type: 'time', newInstructorId: 'I5', newStartTime: '11:00', newEndTime: '12:00', note: 'スタジオ点検のため30分繰り下げ' }
+        ],
+
+        // イベント管理
+        events: [
+          { id: 'EV1', title: 'Winterダンス発表会 2026', date: `${curYear}-${curMonth}-20`, time: '13:00〜16:30', type: 'cancel_regular', color: 'coral', memo: '市民文化ホールにて開催（通常レッスンは休講）' },
+          { id: 'EV2', title: 'クリスマス無料体験会', date: `${curYear}-${curMonth}-13`, time: '13:30〜15:00', type: 'parallel', color: 'teal', memo: '午前レギュラー終了後に新規体験会を実施' },
+          { id: 'EV3', title: '年末年始 休館日', date: `${curYear}-${curMonth}-29`, time: '終日', type: 'closed', color: 'rose', memo: '12/29〜1/3まで年末年始休業' },
+          { id: 'EV4', title: '年末年始 休館日', date: `${curYear}-${curMonth}-30`, time: '終日', type: 'closed', color: 'rose', memo: '年末年始休業' },
+          { id: 'EV5', title: '年末年始 休館日', date: `${curYear}-${curMonth}-31`, time: '終日', type: 'closed', color: 'rose', memo: '年末年始休業' }
+        ],
+
+        // 会員15名（期限切れ・期限間近・保育利用ありを含むリアルデータ）
+        members: [
+          { id: 'M001', name: '佐藤 美咲', kana: 'サトウ ミサキ', joinDate: '2025-04-10', expiryDate: '2027-03-31', hasChildcare: 'あり', notes: 'お子様1歳8ヶ月（長男）、月4回コース' },
+          { id: 'M002', name: '鈴木 健太', kana: 'スズキ ケンタ', joinDate: '2025-06-01', expiryDate: '2027-05-31', hasChildcare: 'なし', notes: 'キッズHIPHOP保護者（お子様：蒼空くん）' },
+          { id: 'M003', name: '高橋 陽子', kana: 'タカハシ ヨウコ', joinDate: '2024-11-15', expiryDate: '2026-11-30', hasChildcare: 'あり', notes: '【期限切れ】お子様2歳、次回更新手続き案内中' },
+          { id: 'M004', name: '田中 結衣', kana: 'タナカ ユイ', joinDate: '2026-01-12', expiryDate: '2026-12-25', hasChildcare: 'あり', notes: 'お子様10ヶ月、卵アレルギーあり（おやつ持参）' },
+          { id: 'M005', name: '伊藤 翔太', kana: 'イトウ ショウタ', joinDate: '2025-09-01', expiryDate: '2027-08-31', hasChildcare: 'なし', notes: 'K-POPクラス在籍、フリーパス' },
+          { id: 'M006', name: '渡辺 麻衣', kana: 'ワタナベ マイ', joinDate: '2025-03-20', expiryDate: '2027-03-31', hasChildcare: 'あり', notes: 'お子様3歳（双子2名枠利用あり）' },
+          { id: 'M007', name: '山本 彩花', kana: 'ヤマモト アヤカ', joinDate: '2026-05-10', expiryDate: '2027-04-30', hasChildcare: 'なし', notes: 'バレエ基礎・ヨガ受講' },
+          { id: 'M008', name: '中村 玲奈', kana: 'ナカムラ レイナ', joinDate: '2024-10-01', expiryDate: '2026-10-31', hasChildcare: 'なし', notes: '【期限切れ】休会明け復帰予定' },
+          { id: 'M009', name: '小林 優子', kana: 'コバヤシ ユウコ', joinDate: '2026-02-01', expiryDate: '2027-01-31', hasChildcare: 'あり', notes: 'お子様1歳2ヶ月、人見知りあり' },
+          { id: 'M010', name: '加藤 凛', kana: 'カトウ リン', joinDate: '2025-07-15', expiryDate: '2027-06-30', hasChildcare: 'なし', notes: 'キッズHIPHOP（小学3年生）' },
+          { id: 'M011', name: '吉田 真由美', kana: 'ヨシダ マユミ', joinDate: '2026-03-01', expiryDate: '2026-12-20', hasChildcare: 'あり', notes: 'お子様1歳5ヶ月、今月期限間近' },
+          { id: 'M012', name: '山田 莉子', kana: 'ヤマダ リコ', joinDate: '2025-11-05', expiryDate: '2027-10-31', hasChildcare: 'なし', notes: 'K-POPクラス在籍' },
+          { id: 'M013', name: '佐々木 恵', kana: 'ササキ メグミ', joinDate: '2026-04-18', expiryDate: '2027-03-31', hasChildcare: 'あり', notes: 'お子様9ヶ月、ミルク持参' },
+          { id: 'M014', name: '松本 拓海', kana: 'マツモト タクミ', joinDate: '2025-08-10', expiryDate: '2027-07-31', hasChildcare: 'なし', notes: '親子ストリートダンス参加' },
+          { id: 'M015', name: '井上 沙織', kana: 'イノウエ サオリ', joinDate: '2026-06-01', expiryDate: '2027-05-31', hasChildcare: 'あり', notes: 'お子様2歳4ヶ月' }
+        ],
+
+        // 出欠記録（本日分のサンプルデータ）
+        attendances: [
+          { id: 'AT1', date: todayStr, slotId: 'RS6', memberId: 'M001', checkedInAt: '10:18' },
+          { id: 'AT2', date: todayStr, slotId: 'RS6', memberId: 'M004', checkedInAt: '10:22' }
+        ],
+
+        // 保育事前予約データ（本日分のサンプルデータ）
+        childcareBookings: [
+          { id: 'CB1', date: todayStr, slotId: 'RS6', memberId: 'M001', status: 'checked_in' },
+          { id: 'CB2', date: todayStr, slotId: 'RS6', memberId: 'M004', status: 'reserved' },
+          { id: 'CB3', date: todayStr, slotId: 'RS6', memberId: 'M009', status: 'reserved' }
+        ],
+
+        // 日別保育定員オーバーライド（キー: "YYYY-MM-DD_slotId"）
+        dailyCapacities: {}
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 2. アプリケーション状態管理
+     * =========================================================================
+     */
+    let appData = loadAppData();
+    let gasConfig = loadGasConfig();
+
+    let currentTab = 'attendance';
+    let selectedAttDate = formatDateISO(new Date());
+    let selectedAttSlotId = null;
+    let pendingExpiredMember = null;
+
+    let scheduleYear = new Date().getFullYear();
+    let scheduleMonth = new Date().getMonth() + 1; // 1-12
+
+    let memberFilterMode = 'all'; // 'all' | 'expiring' | 'childcare'
+
+    const DAY_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
+
+    function loadAppData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.members)) return parsed;
+        }
+      } catch (e) {
+        console.error('Failed to load localStorage:', e);
+      }
+      const def = getDefaultData();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+      return def;
+    }
+
+    function saveAppData(triggerAutoSync = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        updateNavCounts();
+        if (triggerAutoSync && gasConfig.autoSync && gasConfig.url) {
+          syncToGasBackground();
+        }
+      } catch (e) {
+        showToast('ローカル保存に失敗しました', 'error');
+      }
+    }
+
+    function loadGasConfig() {
+      try {
+        const raw = localStorage.getItem(GAS_CONFIG_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { url: '', autoSync: false };
+    }
+
+    /**
+     * =========================================================================
+     * 3. ユーティリティ関数
+     * =========================================================================
+     */
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getInstructor(id) {
+      return appData.instructors.find(i => i.id === id) || { id: '', name: '未定', genre: '', color: 'slate' };
+    }
+
+    function getColorBadgeClass(color) {
+      const map = {
+        coral: 'bg-coral-100 text-coral-700 border-coral-200',
+        teal: 'bg-teal-100 text-teal-700 border-teal-200',
+        sunny: 'bg-amber-100 text-amber-800 border-amber-200',
+        indigo: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+        pink: 'bg-pink-100 text-pink-700 border-pink-200',
+        rose: 'bg-rose-100 text-rose-700 border-rose-200',
+        slate: 'bg-slate-100 text-slate-700 border-slate-200'
+      };
+      return map[color] || map.slate;
+    }
+
+    function getColorDotClass(color) {
+      const map = {
+        coral: 'bg-coral-500',
+        teal: 'bg-teal-500',
+        sunny: 'bg-amber-400',
+        indigo: 'bg-indigo-500',
+        pink: 'bg-pink-500',
+        rose: 'bg-rose-500',
+        slate: 'bg-slate-400'
+      };
+      return map[color] || map.slate;
+    }
+
+    // 有効期限ステータス判定 ('expired' | 'soon' | 'valid')
+    function getExpiryStatus(expiryDateStr, refDateStr = formatDateISO(new Date())) {
+      if (!expiryDateStr) return 'valid';
+      const exp = new Date(expiryDateStr + 'T23:59:59');
+      const ref = new Date(refDateStr + 'T00:00:00');
+      const diffDays = Math.ceil((exp - ref) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return 'expired';
+      if (diffDays <= 30) return 'soon';
+      return 'valid';
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-teal-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      el.className = `${styles[type] || styles.info} px-4 py-3 rounded-2xl shadow-lg font-bold text-sm flex items-center gap-2 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    /**
+     * =========================================================================
+     * 4. コア統合エンジン：指定日の有効なレッスン・イベントを計算
+     * （レギュラー枠 + 代行/休講/時間変更 + イベント休講判定を統合）
+     * =========================================================================
+     */
+    function getResolvedDaySchedule(dateStr) {
+      const d = new Date(dateStr + 'T00:00:00');
+      const dow = d.getDay();
+
+      // その日のイベント一覧
+      const dayEvents = appData.events.filter(ev => ev.date === dateStr);
+      const isClosedDay = dayEvents.some(ev => ev.type === 'closed');
+      const hasCancelRegularEvent = dayEvents.some(ev => ev.type === 'cancel_regular');
+
+      // その曜日のレギュラー枠を時間順に取得
+      const baseSlots = appData.regularSlots
+        .filter(s => Number(s.dayOfWeek) === dow)
+        .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+      const resolvedSlots = baseSlots.map(slot => {
+        const override = appData.overrides.find(o => o.date === dateStr && o.slotId === slot.id);
+        let status = 'normal'; // 'normal' | 'sub' | 'time' | 'cancelled' | 'event_cancelled'
+        let instructorId = slot.instructorId;
+        let startTime = slot.startTime;
+        let endTime = slot.endTime;
+        let note = '';
+
+        if (isClosedDay || hasCancelRegularEvent) {
+          status = 'event_cancelled';
+          note = isClosedDay ? '休館日' : 'イベント開催のため休講';
+        } else if (override) {
+          if (override.type === 'cancel') {
+            status = 'cancelled';
+            note = override.note || '休講';
+          } else if (override.type === 'sub') {
+            status = 'sub';
+            instructorId = override.newInstructorId || slot.instructorId;
+            note = override.note || '代行';
+          } else if (override.type === 'time') {
+            status = 'time';
+            if (override.newInstructorId) instructorId = override.newInstructorId;
+            if (override.newStartTime) startTime = override.newStartTime;
+            if (override.newEndTime) endTime = override.newEndTime;
+            note = override.note || '時間変更';
+          }
+        }
+
+        const capKey = `${dateStr}_${slot.id}`;
+        const capacity = appData.dailyCapacities[capKey] !== undefined
+          ? Number(appData.dailyCapacities[capKey])
+          : Number(slot.defaultCapacity || 0);
+
+        return {
+          ...slot,
+          effectiveInstructor: getInstructor(instructorId),
+          effectiveStartTime: startTime,
+          effectiveEndTime: endTime,
+          status,
+          note,
+          effectiveCapacity: capacity
+        };
+      });
+
+      return {
+        date: dateStr,
+        dayOfWeek: dow,
+        events: dayEvents,
+        isClosedDay,
+        slots: resolvedSlots
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 5. タブ切り替え制御
+     * =========================================================================
+     */
+    function switchTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'nav-tab tap-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition bg-coral-500 text-white shadow-sm';
+        } else {
+          btn.className = 'nav-tab tap-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition text-slate-600 hover:bg-slate-100';
+        }
+      });
+
+      if (tabName === 'attendance') renderAttendanceTab();
+      if (tabName === 'schedule') renderMonthlySchedule();
+      if (tabName === 'instructors') renderInstructorsTab();
+      if (tabName === 'events') renderEventsTab();
+      if (tabName === 'members') renderMembersTable();
+      if (tabName === 'gas') renderGasTab();
+      lucide.createIcons();
+    }
+
+    function updateNavCounts() {
+      document.getElementById('nav-member-count').textContent = appData.members.length;
+    }
+
+    /**
+     * =========================================================================
+     * 6. TAB 1: 当日出欠・保育チェック ロジック
+     * =========================================================================
+     */
+    function changeAttendanceDate(delta) {
+      const d = new Date(selectedAttDate + 'T00:00:00');
+      d.setDate(d.getDate() + delta);
+      selectedAttDate = formatDateISO(d);
+      selectedAttSlotId = null;
+      renderAttendanceTab();
+    }
+
+    function setAttendanceToday() {
+      selectedAttDate = formatDateISO(new Date());
+      selectedAttSlotId = null;
+      renderAttendanceTab();
+    }
+
+    function onAttendanceDateChange() {
+      const val = document.getElementById('att-date-input').value;
+      if (val) {
+        selectedAttDate = val;
+        selectedAttSlotId = null;
+        renderAttendanceTab();
+      }
+    }
+
+    function selectAttSlot(slotId) {
+      selectedAttSlotId = slotId;
+      pendingExpiredMember = null;
+      document.getElementById('att-expired-warning-box').classList.add('hidden');
+      renderAttendanceTab();
+    }
+
+    function renderAttendanceTab() {
+      document.getElementById('att-date-input').value = selectedAttDate;
+      const dayInfo = getResolvedDaySchedule(selectedAttDate);
+      const slotSelector = document.getElementById('att-slot-selector');
+      const banner = document.getElementById('att-slot-banner');
+      const workspace = document.getElementById('att-workspace');
+
+      // 開催レッスン枠ボタン群を生成
+      if (dayInfo.slots.length === 0) {
+        slotSelector.innerHTML = `<span class="text-sm font-bold text-slate-400 px-3 py-2">この日はレギュラーレッスン枠がありません（${DAY_NAMES[dayInfo.dayOfWeek]}曜日）</span>`;
+        banner.innerHTML = dayInfo.events.length > 0
+          ? `<div class="text-sm font-bold text-coral-600">📅 イベント予定: ${dayInfo.events.map(e => e.title).join(' / ')}</div>`
+          : `<div class="text-xs text-slate-400">別の日付を選択してください</div>`;
+        workspace.classList.add('opacity-40', 'pointer-events-none');
+        return;
+      }
+
+      workspace.classList.remove('opacity-40', 'pointer-events-none');
+
+      // デフォルト選択枠の決定（休講以外の最初の枠、なければ先頭枠）
+      if (!selectedAttSlotId || !dayInfo.slots.some(s => s.id === selectedAttSlotId)) {
+        const activeFirst = dayInfo.slots.find(s => s.status !== 'cancelled' && s.status !== 'event_cancelled');
+        selectedAttSlotId = (activeFirst || dayInfo.slots[0]).id;
+      }
+
+      slotSelector.innerHTML = dayInfo.slots.map(s => {
+        const isSelected = s.id === selectedAttSlotId;
+        const isCancelled = s.status === 'cancelled' || s.status === 'event_cancelled';
+        return `
+          <button onclick="selectAttSlot('${s.id}')" class="tap-btn px-4 py-2.5 rounded-2xl font-bold text-sm border-2 transition flex items-center gap-2 ${
+            isSelected
+              ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
+              : isCancelled
+                ? 'bg-slate-100 text-slate-400 border-slate-200 line-through'
+                : 'bg-white text-slate-700 border-slate-200 hover:border-coral-300'
+          }">
+            <span>${s.effectiveStartTime}〜</span>
+            <span>${s.className}</span>
+            ${s.hasChildcare ? '<span class="px-1.5 py-0.5 text-[10px] rounded-md bg-teal-500 text-white">保育</span>' : ''}
+          </button>
+        `;
+      }).join('');
+
+      const activeSlot = dayInfo.slots.find(s => s.id === selectedAttSlotId);
+      const isSlotCancelled = activeSlot.status === 'cancelled' || activeSlot.status === 'event_cancelled';
+
+      // バナー描画
+      banner.innerHTML = `
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="px-3 py-1 rounded-xl font-bold text-xs border ${getColorBadgeClass(activeSlot.effectiveInstructor.color)}">
+            担当: ${activeSlot.effectiveInstructor.name}
+          </span>
+          <span class="font-bold text-slate-800 text-base">
+            ${activeSlot.effectiveStartTime} 〜 ${activeSlot.effectiveEndTime} ｜ ${activeSlot.className}
+          </span>
+          ${activeSlot.status === 'sub' ? `<span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold text-xs">代行: ${activeSlot.note}</span>` : ''}
+          ${activeSlot.status === 'time' ? `<span class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 font-bold text-xs">時間変更: ${activeSlot.note}</span>` : ''}
+          ${isSlotCancelled ? `<span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold text-xs">※ ${activeSlot.note}</span>` : ''}
+        </div>
+        <div class="text-xs text-slate-400 font-medium">
+          ${DAY_NAMES[dayInfo.dayOfWeek]}曜日スタジオ枠
+        </div>
+      `;
+
+      // 出席者リスト描画
+      const slotAttendances = appData.attendances.filter(a => a.date === selectedAttDate && a.slotId === selectedAttSlotId);
+      document.getElementById('att-present-count').textContent = slotAttendances.length;
+
+      const presentListEl = document.getElementById('att-present-list');
+      if (slotAttendances.length === 0) {
+        presentListEl.innerHTML = `
+          <div class="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-sm">
+            まだ出席登録がありません。上の検索窓から会員を選択してください。
+          </div>
+        `;
+      } else {
+        presentListEl.innerHTML = slotAttendances.map(att => {
+          const m = appData.members.find(mem => mem.id === att.memberId);
+          if (!m) return '';
+          const expStatus = getExpiryStatus(m.expiryDate, selectedAttDate);
+          return `
+            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 hover:bg-white transition">
+              <div class="flex items-center gap-3">
+                <span class="px-2.5 py-1 rounded-xl bg-coral-100 text-coral-700 font-black text-xs">${m.id}</span>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-slate-800 text-base">${m.name}</span>
+                    <span class="text-xs text-slate-400">${m.kana}</span>
+                    ${expStatus === 'expired' ? '<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-bold text-[11px]">期限切れ</span>' : ''}
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5">受付時刻: ${att.checkedInAt} ${m.notes ? `｜ ${m.notes}` : ''}</p>
+                </div>
+              </div>
+              <button onclick="removeAttendance('${att.id}')" class="tap-btn p-2.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="出席取消">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderAttendanceCandidateList();
+      renderChildcarePanel(activeSlot);
+      lucide.createIcons();
+    }
+
+    function clearAttSearch() {
+      document.getElementById('att-member-search').value = '';
+      renderAttendanceCandidateList();
+    }
+
+    function renderAttendanceCandidateList() {
+      const input = document.getElementById('att-member-search');
+      const clearBtn = document.getElementById('att-search-clear');
+      const listEl = document.getElementById('att-candidate-list');
+      const q = input.value.trim().toLowerCase();
+
+      if (!q) {
+        clearBtn.classList.add('hidden');
+        listEl.classList.add('hidden');
+        return;
+      }
+      clearBtn.classList.remove('hidden');
+
+      const alreadyIds = appData.attendances
+        .filter(a => a.date === selectedAttDate && a.slotId === selectedAttSlotId)
+        .map(a => a.memberId);
+
+      const matches = appData.members.filter(m =>
+        m.id.toLowerCase().includes(q) ||
+        m.name.toLowerCase().includes(q) ||
+        m.kana.toLowerCase().includes(q)
+      ).slice(0, 12);
+
+      listEl.classList.remove('hidden');
+      if (matches.length === 0) {
+        listEl.innerHTML = `<div class="p-4 text-center text-sm text-slate-400">該当する会員が見つかりません</div>`;
+        return;
+      }
+
+      listEl.innerHTML = matches.map(m => {
+        const isDone = alreadyIds.includes(m.id);
+        const expStatus = getExpiryStatus(m.expiryDate, selectedAttDate);
+        return `
+          <button onclick="handleSelectMemberForAttend('${m.id}')" ${isDone ? 'disabled' : ''} class="w-full text-left px-4 py-3 flex items-center justify-between hover:bg-coral-50/60 transition ${isDone ? 'opacity-50 bg-slate-50 cursor-not-allowed' : ''}">
+            <div class="flex items-center gap-3">
+              <span class="font-black text-xs px-2 py-1 rounded-lg bg-slate-100 text-slate-700">${m.id}</span>
+              <div>
+                <div class="font-bold text-sm text-slate-800 flex items-center gap-2">
+                  <span>${m.name}</span>
+                  <span class="text-xs font-normal text-slate-400">${m.kana}</span>
+                  ${expStatus === 'expired' ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">期限切れ</span>' : ''}
+                  ${expStatus === 'soon' ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">期限間近</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-400">有効期限: ${m.expiryDate}</div>
+              </div>
+            </div>
+            <span class="px-3 py-1.5 rounded-xl font-bold text-xs ${isDone ? 'bg-slate-200 text-slate-500' : 'bg-coral-500 text-white'}">
+              ${isDone ? '出席済' : '＋ 出席登録'}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function handleSelectMemberForAttend(memberId) {
+      const m = appData.members.find(mem => mem.id === memberId);
+      if (!m) return;
+
+      const expStatus = getExpiryStatus(m.expiryDate, selectedAttDate);
+      if (expStatus === 'expired') {
+        pendingExpiredMember = m;
+        document.getElementById('att-expired-warning-title').textContent = `【注意】${m.name} 様（${m.id}）は有効期限（${m.expiryDate}）が切れています`;
+        document.getElementById('att-expired-warning-box').classList.remove('hidden');
+        return;
+      }
+
+      executeAttendRegistration(m);
+    }
+
+    function cancelExpiredAttend() {
+      pendingExpiredMember = null;
+      document.getElementById('att-expired-warning-box').classList.add('hidden');
+    }
+
+    function confirmExpiredAttend() {
+      if (pendingExpiredMember) {
+        executeAttendRegistration(pendingExpiredMember);
+        cancelExpiredAttend();
+      }
+    }
+
+    function executeAttendRegistration(member) {
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      appData.attendances.push({
+        id: 'AT_' + Date.now(),
+        date: selectedAttDate,
+        slotId: selectedAttSlotId,
+        memberId: member.id,
+        checkedInAt: timeStr
+      });
+      saveAppData();
+      clearAttSearch();
+      renderAttendanceTab();
+      showToast(`${member.name} 様の出席を登録しました`, 'success');
+    }
+
+    function removeAttendance(attId) {
+      appData.attendances = appData.attendances.filter(a => a.id !== attId);
+      saveAppData();
+      renderAttendanceTab();
+      showToast('出席を取り消しました', 'info');
+    }
+
+    // --- 保育予約・お預かりチェック ---
+    function renderChildcarePanel(activeSlot) {
+      const disabledNotice = document.getElementById('childcare-disabled-notice');
+      const activeArea = document.getElementById('childcare-active-area');
+      const badge = document.getElementById('childcare-capacity-badge');
+
+      if (!activeSlot.hasChildcare) {
+        disabledNotice.classList.remove('hidden');
+        activeArea.classList.add('hidden');
+        badge.innerHTML = `<span class="text-xs font-bold text-slate-400">保育なし</span>`;
+        return;
+      }
+
+      disabledNotice.classList.add('hidden');
+      activeArea.classList.remove('hidden');
+
+      const bookings = appData.childcareBookings.filter(b => b.date === selectedAttDate && b.slotId === activeSlot.id);
+      const capacity = activeSlot.effectiveCapacity;
+      const remaining = Math.max(0, capacity - bookings.length);
+
+      badge.innerHTML = `
+        <div class="text-[11px] font-bold">残り枠 <span class="text-lg font-black ${remaining === 0 ? 'text-rose-600' : 'text-teal-700'}">${remaining}</span> / ${capacity}名</div>
+      `;
+
+      // 予約追加セレクトボックス（保育利用「あり」で未予約の会員）
+      const bookedMemberIds = bookings.map(b => b.memberId);
+      const eligibleMembers = appData.members.filter(m => m.hasChildcare === 'あり' && !bookedMemberIds.includes(m.id));
+      const selectEl = document.getElementById('childcare-member-select');
+
+      if (eligibleMembers.length === 0) {
+        selectEl.innerHTML = `<option value="">予約可能な保育対象会員がいません</option>`;
+      } else {
+        selectEl.innerHTML = `<option value="">会員を選択して予約...</option>` +
+          eligibleMembers.map(m => `<option value="${m.id}">${m.id} ${m.name}（${m.notes || '保育あり'}）</option>`).join('');
+      }
+
+      // 予約リスト描画
+      const listEl = document.getElementById('childcare-booking-list');
+      if (bookings.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs">
+            この枠の保育予約はまだありません
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = bookings.map(b => {
+        const m = appData.members.find(mem => mem.id === b.memberId);
+        if (!m) return '';
+        const statusConfig = {
+          reserved: { label: '予約済（未登園）', btnClass: 'bg-amber-100 text-amber-800 border-amber-300', nextText: 'お預かり開始 ▶' },
+          checked_in: { label: 'お預かり中（登園済）', btnClass: 'bg-teal-600 text-white border-teal-600', nextText: 'お迎え完了 ▶' },
+          checked_out: { label: 'お迎え済（降園）', btnClass: 'bg-slate-200 text-slate-600 border-slate-300', nextText: '予約に戻す ↺' }
+        };
+        const st = statusConfig[b.status] || statusConfig.reserved;
+
+        return `
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-black text-xs px-2 py-0.5 rounded bg-teal-100 text-teal-800">${m.id}</span>
+                <span class="font-bold text-sm text-slate-800">${m.name} 様</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1">${m.notes || '備考なし'}</p>
+            </div>
+            <div class="flex items-center gap-1.5 self-end sm:self-center">
+              <button onclick="cycleChildcareStatus('${b.id}')" class="tap-btn px-3.5 py-2 rounded-xl border font-bold text-xs shadow-2xs ${st.btnClass}">
+                ${st.label}
+              </button>
+              <button onclick="removeChildcareBooking('${b.id}')" class="tap-btn p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="予約キャンセル">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addChildcareBooking() {
+      const selectEl = document.getElementById('childcare-member-select');
+      const memberId = selectEl.value;
+      if (!memberId) {
+        showToast('予約する会員を選択してください', 'warning');
+        return;
+      }
+
+      const dayInfo = getResolvedDaySchedule(selectedAttDate);
+      const activeSlot = dayInfo.slots.find(s => s.id === selectedAttSlotId);
+      const currentBookings = appData.childcareBookings.filter(b => b.date === selectedAttDate && b.slotId === selectedAttSlotId);
+
+      if (currentBookings.length >= activeSlot.effectiveCapacity) {
+        showToast('保育定員に達しています（定員変更から枠を増やせます）', 'error');
+        return;
+      }
+
+      appData.childcareBookings.push({
+        id: 'CB_' + Date.now(),
+        date: selectedAttDate,
+        slotId: selectedAttSlotId,
+        memberId: memberId,
+        status: 'reserved'
+      });
+      saveAppData();
+      renderAttendanceTab();
+      showToast('保育予約を追加しました', 'success');
+    }
+
+    function cycleChildcareStatus(bookingId) {
+      const b = appData.childcareBookings.find(item => item.id === bookingId);
+      if (!b) return;
+      const order = ['reserved', 'checked_in', 'checked_out'];
+      const nextIdx = (order.indexOf(b.status) + 1) % order.length;
+      b.status = order[nextIdx];
+      saveAppData();
+      renderAttendanceTab();
+      const msgMap = {
+        checked_in: '「お預かり済（登園）」に更新しました',
+        checked_out: '「お迎え済（降園）」に更新しました',
+        reserved: '「予約済」ステータスに戻しました'
+      };
+      showToast(msgMap[b.status], 'success');
+    }
+
+    function removeChildcareBooking(bookingId) {
+      appData.childcareBookings = appData.childcareBookings.filter(b => b.id !== bookingId);
+      saveAppData();
+      renderAttendanceTab();
+      showToast('保育予約をキャンセルしました', 'info');
+    }
+
+    function openCapacityModal() {
+      const dayInfo = getResolvedDaySchedule(selectedAttDate);
+      const activeSlot = dayInfo.slots.find(s => s.id === selectedAttSlotId);
+      document.getElementById('cap-input').value = activeSlot.effectiveCapacity;
+      openModal('modal-capacity');
+    }
+
+    function saveDailyCapacity() {
+      const val = parseInt(document.getElementById('cap-input').value, 10);
+      if (val >= 1 && val <= 20) {
+        appData.dailyCapacities[`${selectedAttDate}_${selectedAttSlotId}`] = val;
+        saveAppData();
+        closeModal('modal-capacity');
+        renderAttendanceTab();
+        showToast(`保育定員を ${val}名 に変更しました`, 'success');
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 7. TAB 2: 月間スケジュール表（自動生成・A4印刷・インスタ画像書き出し）
+     * =========================================================================
+     */
+    function changeScheduleMonth(delta) {
+      scheduleMonth += delta;
+      if (scheduleMonth > 12) {
+        scheduleMonth = 1;
+        scheduleYear++;
+      } else if (scheduleMonth < 1) {
+        scheduleMonth = 12;
+        scheduleYear--;
+      }
+      renderMonthlySchedule();
+    }
+
+    function resetScheduleCurrentMonth() {
+      const now = new Date();
+      scheduleYear = now.getFullYear();
+      scheduleMonth = now.getMonth() + 1;
+      renderMonthlySchedule();
+    }
+
+    function renderMonthlySchedule() {
+      const label = `${scheduleYear}年 ${scheduleMonth}月`;
+      document.getElementById('sched-month-label').textContent = label;
+      document.getElementById('sheet-title-month').textContent = `${scheduleYear}年${scheduleMonth}月 レッスンスケジュール`;
+
+      // インストラクター凡例
+      document.getElementById('sheet-instructor-legend').innerHTML = appData.instructors.map(inst => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getColorBadgeClass(inst.color)}">
+          <span class="w-2 h-2 rounded-full ${getColorDotClass(inst.color)}"></span>
+          ${inst.name}
+        </span>
+      `).join('');
+
+      const firstDay = new Date(scheduleYear, scheduleMonth - 1, 1);
+      const lastDay = new Date(scheduleYear, scheduleMonth, 0);
+      const startDow = firstDay.getDay(); // 0(日) - 6(土)
+      const daysInMonth = lastDay.getDate();
+
+      const grid = document.getElementById('schedule-calendar-grid');
+      let cellsHtml = '';
+
+      // 前月の空白セル
+      for (let i = 0; i < startDow; i++) {
+        cellsHtml += `<div class="calendar-cell rounded-2xl bg-slate-50/70 border border-slate-100 p-1.5 min-h-[105px]"></div>`;
+      }
+
+      // 当月日付セル
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${scheduleYear}-${String(scheduleMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayInfo = getResolvedDaySchedule(dateStr);
+        const dow = dayInfo.dayOfWeek;
+
+        const dayNumColor = dow === 0 ? 'text-rose-600' : dow === 6 ? 'text-sky-600' : 'text-slate-700';
+        const cellBg = dayInfo.isClosedDay ? 'bg-rose-50/50 border-rose-200' : 'bg-white border-slate-200/90';
+
+        // イベントバッジHTML
+        const eventsHtml = dayInfo.events.map(ev => {
+          const evStyle = getColorBadgeClass(ev.color);
+          return `
+            <div class="px-1.5 py-1 rounded-lg border text-[10px] font-bold leading-tight mb-1 ${evStyle}">
+              <div>★ ${ev.title}</div>
+              ${ev.time ? `<div class="text-[9px] opacity-85">${ev.time}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        // レッスン枠HTML
+        const slotsHtml = dayInfo.slots.map(s => {
+          if (s.status === 'event_cancelled') {
+            return `
+              <div class="px-1.5 py-1 rounded-lg bg-slate-100/80 text-slate-400 text-[10px] line-through leading-tight mb-1">
+                ${s.startTime} ${s.className} (休講)
+              </div>
+            `;
+          }
+          if (s.status === 'cancelled') {
+            return `
+              <div class="px-1.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[10px] leading-tight mb-1">
+                <span class="font-bold">[休講]</span> <span class="line-through">${s.startTime} ${s.className}</span>
+              </div>
+            `;
+          }
+
+          const instColor = getColorBadgeClass(s.effectiveInstructor.color);
+          return `
+            <div class="p-1.5 rounded-xl border ${instColor} text-[10px] leading-tight mb-1">
+              <div class="flex items-center justify-between font-black">
+                <span>${s.effectiveStartTime}〜</span>
+                ${s.hasChildcare ? '<span class="px-1 rounded bg-teal-600 text-white text-[8px]">保育</span>' : ''}
+              </div>
+              <div class="font-bold text-slate-800 truncate mt-0.5">${s.className}</div>
+              <div class="flex items-center justify-between mt-0.5 text-[9px] font-bold">
+                <span>${s.effectiveInstructor.name}</span>
+                ${s.status === 'sub' ? '<span class="px-1 rounded bg-amber-400 text-slate-900">代行</span>' : ''}
+                ${s.status === 'time' ? '<span class="px-1 rounded bg-sky-500 text-white">時間変更</span>' : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        cellsHtml += `
+          <div class="calendar-cell rounded-2xl border ${cellBg} p-1.5 min-h-[115px] flex flex-col">
+            <div class="flex items-center justify-between mb-1 px-0.5">
+              <span class="font-round font-black text-sm ${dayNumColor}">${day}</span>
+              ${dayInfo.isClosedDay ? '<span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-500 text-white">休館</span>' : ''}
+            </div>
+            <div class="flex-1">
+              ${eventsHtml}
+              ${slotsHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      grid.innerHTML = cellsHtml;
+    }
+
+    // 1. A4紙印刷モード（横/縦）
+    function printSchedule(orientation) {
+      if (orientation === 'portrait') {
+        document.body.classList.add('print-portrait');
+      } else {
+        document.body.classList.remove('print-portrait');
+      }
+      setTimeout(() => {
+        window.print();
+      }, 100);
+    }
+
+    // 2. Instagram投稿用画像書き出し（1:1 正方形 / 4:5 縦長）
+    async function exportInstagramImage(aspect) {
+      showToast('Instagram投稿用画像を生成しています...', 'info');
+      const sourceSheet = document.getElementById('schedule-calendar-sheet');
+
+      // オフスクリーンにインスタ専用フレームを構築
+      const wrapper = document.createElement('div');
+      const width = 1080;
+      const height = aspect === 'square' ? 1080 : 1350;
+
+      wrapper.style.position = 'fixed';
+      wrapper.style.left = '-9999px';
+      wrapper.style.top = '0';
+      wrapper.style.width = `${width}px`;
+      wrapper.style.height = `${height}px`;
+      wrapper.style.background = 'linear-gradient(135deg, #FFF5F3 0%, #F0FDFA 50%, #FEFCE8 100%)';
+      wrapper.style.padding = aspect === 'square' ? '36px' : '48px 36px';
+      wrapper.style.display = 'flex';
+      wrapper.style.flexDirection = 'column';
+      wrapper.style.justifyContent = 'space-between';
+      wrapper.style.boxSizing = 'border-box';
+
+      const cloned = sourceSheet.cloneNode(true);
+      cloned.style.width = '100%';
+      cloned.style.minWidth = '0';
+      cloned.style.margin = '0';
+      cloned.style.boxShadow = '0 20px 40px rgba(15, 23, 42, 0.08)';
+      cloned.style.flex = '1';
+      cloned.style.display = 'flex';
+      cloned.style.flexDirection = 'column';
+      cloned.style.justifyContent = 'space-between';
+
+      wrapper.appendChild(cloned);
+      document.body.appendChild(wrapper);
+
+      try {
+        const canvas = await html2canvas(wrapper, {
+          scale: 1.5,
+          useCORS: true,
+          backgroundColor: null
+        });
+        const link = document.createElement('a');
+        link.download = `StudioBloom_${scheduleYear}_${String(scheduleMonth).padStart(2, '0')}_insta_${aspect}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Instagram用PNG画像をダウンロードしました！', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('画像生成に失敗しました', 'error');
+      } finally {
+        wrapper.remove();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 8. TAB 3: インストラクター当番管理 ロジック
+     * =========================================================================
+     */
+    function renderInstructorsTab() {
+      // 1. インストラクター5名カード
+      const cardsGrid = document.getElementById('instructor-cards-grid');
+      cardsGrid.innerHTML = appData.instructors.map(inst => `
+        <div class="p-4 rounded-2xl border-2 ${getColorBadgeClass(inst.color)} flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full ${getColorDotClass(inst.color)} text-white font-round font-black flex items-center justify-center shrink-0">
+            ${inst.name.charAt(0)}
+          </div>
+          <div class="min-w-0">
+            <div class="font-bold text-slate-800 text-sm truncate">${inst.name}</div>
+            <div class="text-[11px] text-slate-600 truncate">${inst.genre}</div>
+          </div>
+        </div>
+      `).join('');
+
+      // 2. レギュラーレッスン枠一覧（曜日→時間順）
+      const sortedSlots = [...appData.regularSlots].sort((a, b) => {
+        const dayA = a.dayOfWeek === 0 ? 7 : a.dayOfWeek;
+        const dayB = b.dayOfWeek === 0 ? 7 : b.dayOfWeek;
+        if (dayA !== dayB) return dayA - dayB;
+        return a.startTime.localeCompare(b.startTime);
+      });
+
+      const slotsListEl = document.getElementById('regular-slots-list');
+      slotsListEl.innerHTML = sortedSlots.map(s => {
+        const inst = getInstructor(s.instructorId);
+        return `
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/60 hover:bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-xl bg-slate-800 text-white font-round font-bold text-sm flex items-center justify-center shrink-0">
+                ${DAY_NAMES[s.dayOfWeek]}
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-sm text-slate-800">${s.startTime}〜${s.endTime}</span>
+                  <span class="font-bold text-sm text-coral-600">${s.className}</span>
+                  ${s.hasChildcare ? `<span class="px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 font-bold text-[11px]">保育あり(定員${s.defaultCapacity})</span>` : ''}
+                </div>
+                <div class="mt-1">
+                  <span class="inline-block px-2.5 py-0.5 rounded-lg border text-xs font-bold ${getColorBadgeClass(inst.color)}">${inst.name}</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 self-end sm:self-center">
+              <button onclick="openRegularSlotModal('${s.id}')" class="tap-btn px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100">編集</button>
+              <button onclick="deleteRegularSlot('${s.id}')" class="tap-btn p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 3. 日付別の代行・休講・時間変更一覧
+      const sortedOverrides = [...appData.overrides].sort((a, b) => b.date.localeCompare(a.date));
+      const ovListEl = document.getElementById('overrides-list');
+      if (sortedOverrides.length === 0) {
+        ovListEl.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs bg-slate-50 rounded-2xl">登録された代行・休講調整はありません</div>`;
+      } else {
+        ovListEl.innerHTML = sortedOverrides.map(ov => {
+          const slot = appData.regularSlots.find(s => s.id === ov.slotId);
+          const typeBadges = {
+            sub: '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[11px]">代行</span>',
+            cancel: '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[11px]">休講</span>',
+            time: '<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[11px]">時間変更</span>'
+          };
+          const newInst = ov.newInstructorId ? getInstructor(ov.newInstructorId).name : '';
+          return `
+            <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-xs text-slate-700">${ov.date}</span>
+                  ${typeBadges[ov.type]}
+                </div>
+                <div class="font-bold text-sm text-slate-800 mt-1">
+                  ${slot ? `${slot.startTime} ${slot.className}` : '削除済み枠'}
+                </div>
+                <div class="text-xs text-slate-600 mt-0.5">
+                  ${ov.type === 'sub' ? `→ 代行担当: <b>${newInst}</b>` : ''}
+                  ${ov.type === 'time' ? `→ 変更後: <b>${ov.newStartTime}〜${ov.newEndTime}</b> (${newInst})` : ''}
+                </div>
+                ${ov.note ? `<p class="text-[11px] text-slate-400 mt-0.5">${ov.note}</p>` : ''}
+              </div>
+              <button onclick="deleteOverride('${ov.id}')" class="tap-btn p-2 rounded-xl text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
+          `;
+        }).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function openRegularSlotModal(slotId = null) {
+      const instSelect = document.getElementById('rs-instructorId');
+      instSelect.innerHTML = appData.instructors.map(i => `<option value="${i.id}">${i.name}</option>`).join('');
+
+      if (slotId) {
+        const s = appData.regularSlots.find(item => item.id === slotId);
+        document.getElementById('modal-slot-title').textContent = 'レギュラーレッスン枠 編集';
+        document.getElementById('rs-id').value = s.id;
+        document.getElementById('rs-day').value = s.dayOfWeek;
+        document.getElementById('rs-start').value = s.startTime;
+        document.getElementById('rs-end').value = s.endTime;
+        document.getElementById('rs-className').value = s.className;
+        document.getElementById('rs-instructorId').value = s.instructorId;
+        document.getElementById('rs-childcare').value = String(s.hasChildcare);
+        document.getElementById('rs-capacity').value = s.defaultCapacity || 5;
+      } else {
+        document.getElementById('modal-slot-title').textContent = 'レギュラーレッスン枠 新規追加';
+        document.getElementById('rs-id').value = '';
+        document.getElementById('rs-day').value = '1';
+        document.getElementById('rs-start').value = '10:00';
+        document.getElementById('rs-end').value = '11:00';
+        document.getElementById('rs-className').value = '';
+        document.getElementById('rs-childcare').value = 'true';
+        document.getElementById('rs-capacity').value = 5;
+      }
+      toggleRsCapacityInput();
+      openModal('modal-regular-slot');
+    }
+
+    function toggleRsCapacityInput() {
+      const has = document.getElementById('rs-childcare').value === 'true';
+      document.getElementById('rs-capacity-row').style.display = has ? 'block' : 'none';
+    }
+
+    function submitRegularSlotForm(e) {
+      e.preventDefault();
+      const id = document.getElementById('rs-id').value;
+      const payload = {
+        id: id || 'RS_' + Date.now(),
+        dayOfWeek: Number(document.getElementById('rs-day').value),
+        startTime: document.getElementById('rs-start').value,
+        endTime: document.getElementById('rs-end').value,
+        className: document.getElementById('rs-className').value.trim(),
+        instructorId: document.getElementById('rs-instructorId').value,
+        hasChildcare: document.getElementById('rs-childcare').value === 'true',
+        defaultCapacity: Number(document.getElementById('rs-capacity').value) || 0
+      };
+
+      if (id) {
+        const idx = appData.regularSlots.findIndex(s => s.id === id);
+        appData.regularSlots[idx] = payload;
+      } else {
+        appData.regularSlots.push(payload);
+      }
+      saveAppData();
+      closeModal('modal-regular-slot');
+      renderInstructorsTab();
+      showToast('レギュラーレッスン枠を保存しました', 'success');
+    }
+
+    function deleteRegularSlot(id) {
+      appData.regularSlots = appData.regularSlots.filter(s => s.id !== id);
+      saveAppData();
+      renderInstructorsTab();
+      showToast('レギュラー枠を削除しました', 'info');
+    }
+
+    // 代行・休講モーダル
+    function openOverrideModal() {
+      document.getElementById('ov-date').value = selectedAttDate;
+      document.getElementById('ov-newInstructorId').innerHTML = appData.instructors.map(i => `<option value="${i.id}">${i.name}</option>`).join('');
+      document.getElementById('ov-note').value = '';
+      populateOverrideSlotsForDate();
+      toggleOverrideFields();
+      openModal('modal-override');
+    }
+
+    function populateOverrideSlotsForDate() {
+      const dateStr = document.getElementById('ov-date').value;
+      const dow = new Date(dateStr + 'T00:00:00').getDay();
+      const daySlots = appData.regularSlots.filter(s => Number(s.dayOfWeek) === dow);
+      const selectEl = document.getElementById('ov-slotId');
+      if (daySlots.length === 0) {
+        selectEl.innerHTML = `<option value="">この曜日（${DAY_NAMES[dow]}）にはレギュラー枠がありません</option>`;
+      } else {
+        selectEl.innerHTML = daySlots.map(s => `<option value="${s.id}">${s.startTime}〜 ${s.className}（通常:${getInstructor(s.instructorId).name}）</option>`).join('');
+      }
+    }
+
+    function toggleOverrideFields() {
+      const type = document.getElementById('ov-type').value;
+      document.getElementById('ov-sub-field').style.display = (type === 'sub' || type === 'time') ? 'block' : 'none';
+      document.getElementById('ov-time-field').style.display = (type === 'time') ? 'grid' : 'none';
+    }
+
+    function submitOverrideForm(e) {
+      e.preventDefault();
+      const slotId = document.getElementById('ov-slotId').value;
+      if (!slotId) {
+        showToast('対象のレギュラーレッスン枠がある日付を選択してください', 'warning');
+        return;
+      }
+      appData.overrides.push({
+        id: 'OV_' + Date.now(),
+        date: document.getElementById('ov-date').value,
+        slotId: slotId,
+        type: document.getElementById('ov-type').value,
+        newInstructorId: document.getElementById('ov-newInstructorId').value,
+        newStartTime: document.getElementById('ov-newStart').value,
+        newEndTime: document.getElementById('ov-newEnd').value,
+        note: document.getElementById('ov-note').value.trim()
+      });
+      saveAppData();
+      closeModal('modal-override');
+      renderInstructorsTab();
+      showToast('代行・休講・変更を登録しました', 'success');
+    }
+
+    function deleteOverride(id) {
+      appData.overrides = appData.overrides.filter(o => o.id !== id);
+      saveAppData();
+      renderInstructorsTab();
+      showToast('調整を削除しました', 'info');
+    }
+
+    // インストラクター5名編集
+    function openInstructorModal() {
+      const container = document.getElementById('instructors-edit-fields');
+      container.innerHTML = appData.instructors.map((inst, idx) => `
+        <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-xl">
+          <span class="col-span-1 font-bold text-xs text-slate-400">#${idx + 1}</span>
+          <input type="text" data-inst-name="${inst.id}" value="${inst.name}" required class="col-span-5 px-3 py-2 rounded-lg bg-white border border-slate-200 font-bold text-xs">
+          <input type="text" data-inst-genre="${inst.id}" value="${inst.genre}" class="col-span-6 px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs">
+        </div>
+      `).join('');
+      openModal('modal-instructors');
+    }
+
+    function submitInstructorsForm(e) {
+      e.preventDefault();
+      appData.instructors.forEach(inst => {
+        const nameEl = document.querySelector(`[data-inst-name="${inst.id}"]`);
+        const genreEl = document.querySelector(`[data-inst-genre="${inst.id}"]`);
+        if (nameEl) inst.name = nameEl.value.trim();
+        if (genreEl) inst.genre = genreEl.value.trim();
+      });
+      saveAppData();
+      closeModal('modal-instructors');
+      renderInstructorsTab();
+      showToast('インストラクター情報を更新しました', 'success');
+    }
+
+    /**
+     * =========================================================================
+     * 9. TAB 4: イベント管理 ロジック
+     * =========================================================================
+     */
+    function renderEventsTab() {
+      const sorted = [...appData.events].sort((a, b) => a.date.localeCompare(b.date));
+      const grid = document.getElementById('events-grid');
+
+      const typeLabelMap = {
+        cancel_regular: '通常レッスン休講扱い',
+        parallel: '通常レッスンと並行開催',
+        closed: '休館日（全レッスン休み）'
+      };
+
+      grid.innerHTML = sorted.map(ev => `
+        <div class="rounded-3xl border-2 p-5 flex flex-col justify-between ${getColorBadgeClass(ev.color)} bg-opacity-40">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2.5 py-1 rounded-xl bg-white/90 font-bold text-xs text-slate-800 shadow-2xs">
+                📅 ${ev.date} ${ev.time ? `(${ev.time})` : ''}
+              </span>
+              <span class="px-2 py-0.5 rounded-lg bg-slate-800/80 text-white font-bold text-[10px]">
+                ${typeLabelMap[ev.type]}
+              </span>
+            </div>
+            <h3 class="font-round font-black text-lg text-slate-800 mt-1">${ev.title}</h3>
+            <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">${ev.memo || 'メモなし'}</p>
+          </div>
+          <div class="flex justify-end gap-2 mt-4 pt-3 border-t border-black/5">
+            <button onclick="openEventModal('${ev.id}')" class="tap-btn px-3.5 py-1.5 rounded-xl bg-white text-slate-700 font-bold text-xs shadow-2xs">編集</button>
+            <button onclick="deleteEvent('${ev.id}')" class="tap-btn px-3 py-1.5 rounded-xl bg-white/70 text-rose-600 font-bold text-xs">削除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openEventModal(evId = null) {
+      if (evId) {
+        const ev = appData.events.find(e => e.id === evId);
+        document.getElementById('modal-event-title').textContent = 'イベント・休館日 編集';
+        document.getElementById('ev-id').value = ev.id;
+        document.getElementById('ev-title').value = ev.title;
+        document.getElementById('ev-date').value = ev.date;
+        document.getElementById('ev-time').value = ev.time || '';
+        document.getElementById('ev-type').value = ev.type;
+        document.getElementById('ev-color').value = ev.color;
+        document.getElementById('ev-memo').value = ev.memo || '';
+      } else {
+        document.getElementById('modal-event-title').textContent = 'イベント・休館日 新規登録';
+        document.getElementById('ev-id').value = '';
+        document.getElementById('ev-title').value = '';
+        document.getElementById('ev-date').value = selectedAttDate;
+        document.getElementById('ev-time').value = '';
+        document.getElementById('ev-type').value = 'cancel_regular';
+        document.getElementById('ev-color').value = 'coral';
+        document.getElementById('ev-memo').value = '';
+      }
+      openModal('modal-event');
+    }
+
+    function submitEventForm(e) {
+      e.preventDefault();
+      const id = document.getElementById('ev-id').value;
+      const payload = {
+        id: id || 'EV_' + Date.now(),
+        title: document.getElementById('ev-title').value.trim(),
+        date: document.getElementById('ev-date').value,
+        time: document.getElementById('ev-time').value.trim(),
+        type: document.getElementById('ev-type').value,
+        color: document.getElementById('ev-color').value,
+        memo: document.getElementById('ev-memo').value.trim()
+      };
+      if (id) {
+        const idx = appData.events.findIndex(item => item.id === id);
+        appData.events[idx] = payload;
+      } else {
+        appData.events.push(payload);
+      }
+      saveAppData();
+      closeModal('modal-event');
+      renderEventsTab();
+      showToast('イベント情報を保存しました', 'success');
+    }
+
+    function deleteEvent(id) {
+      appData.events = appData.events.filter(e => e.id !== id);
+      saveAppData();
+      renderEventsTab();
+      showToast('イベントを削除しました', 'info');
+    }
+
+    /**
+     * =========================================================================
+     * 10. TAB 5: 会員管理（約200名対応・全項目横断検索）
+     * =========================================================================
+     */
+    function setMemberFilter(mode) {
+      memberFilterMode = mode;
+      renderMembersTable();
+    }
+
+    function renderMembersTable() {
+      const q = (document.getElementById('member-search-input').value || '').trim().toLowerCase();
+
+      // カウント計算
+      const expiringCount = appData.members.filter(m => {
+        const st = getExpiryStatus(m.expiryDate);
+        return st === 'expired' || st === 'soon';
+      }).length;
+      const childcareCount = appData.members.filter(m => m.hasChildcare === 'あり').length;
+
+      document.getElementById('mcount-all').textContent = appData.members.length;
+      document.getElementById('mcount-expiring').textContent = expiringCount;
+      document.getElementById('mcount-childcare').textContent = childcareCount;
+
+      // フィルタボタンのスタイル更新
+      document.querySelectorAll('.mfilter-btn').forEach(btn => {
+        if (btn.dataset.mfilter === memberFilterMode) {
+          btn.className = 'mfilter-btn tap-btn flex items-center gap-1.5 px-4 py-3 rounded-2xl font-bold text-xs border border-slate-800 bg-slate-800 text-white transition';
+        } else {
+          btn.className = 'mfilter-btn tap-btn flex items-center gap-1.5 px-4 py-3 rounded-2xl font-bold text-xs border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition';
+        }
+      });
+
+      // 絞り込み＋全項目横断検索（会員番号・氏名・フリガナ・入会日・有効期限・保育利用有無・備考）
+      const filtered = appData.members.filter(m => {
+        if (memberFilterMode === 'expiring') {
+          const st = getExpiryStatus(m.expiryDate);
+          if (st !== 'expired' && st !== 'soon') return false;
+        }
+        if (memberFilterMode === 'childcare' && m.hasChildcare !== 'あり') {
+          return false;
+        }
+        if (!q) return true;
+
+        const searchableBlob = [
+          m.id,
+          m.name,
+          m.kana,
+          m.joinDate,
+          m.expiryDate,
+          m.hasChildcare,
+          m.notes || ''
+        ].join(' ').toLowerCase();
+
+        return searchableBlob.includes(q);
+      });
+
+      const tbody = document.getElementById('members-table-body');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">条件に一致する会員が見つかりません</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(m => {
+        const expSt = getExpiryStatus(m.expiryDate);
+        let expBadge = `<span class="text-slate-700 font-medium">${m.expiryDate}</span>`;
+        if (expSt === 'expired') {
+          expBadge = `
+            <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-100 text-rose-700 font-bold text-xs">
+              <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+              <span>${m.expiryDate} (期限切れ)</span>
+            </div>
+          `;
+        } else if (expSt === 'soon') {
+          expBadge = `
+            <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 font-bold text-xs">
+              <span>${m.expiryDate} (間近)</span>
+            </div>
+          `;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition ${expSt === 'expired' ? 'bg-rose-50/30' : ''}">
+            <td class="py-3.5 px-4 font-black text-slate-700">${m.id}</td>
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-slate-800">${m.name}</div>
+              <div class="text-xs text-slate-400">${m.kana}</div>
+            </td>
+            <td class="py-3.5 px-4 text-slate-600 text-xs">${m.joinDate}</td>
+            <td class="py-3.5 px-4">${expBadge}</td>
+            <td class="py-3.5 px-4 text-center">
+              ${m.hasChildcare === 'あり'
+                ? '<span class="px-2.5 py-1 rounded-full bg-teal-100 text-teal-800 font-bold text-xs">あり</span>'
+                : '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-400 font-medium text-xs">なし</span>'}
+            </td>
+            <td class="py-3.5 px-4 text-xs text-slate-600 max-w-xs truncate">${m.notes || '-'}</td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+              <button onclick="openMemberModal('${m.id}')" class="tap-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs mr-1">編集</button>
+              <button onclick="deleteMember('${m.id}')" class="tap-btn p-1.5 rounded-xl text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function openMemberModal(memberId = null) {
+      if (memberId) {
+        const m = appData.members.find(item => item.id === memberId);
+        document.getElementById('modal-member-title').textContent = '会員情報の編集';
+        document.getElementById('m-edit-original-id').value = m.id;
+        document.getElementById('m-id').value = m.id;
+        document.getElementById('m-name').value = m.name;
+        document.getElementById('m-kana').value = m.kana;
+        document.getElementById('m-joinDate').value = m.joinDate;
+        document.getElementById('m-expiryDate').value = m.expiryDate;
+        document.getElementById('m-childcare').value = m.hasChildcare;
+        document.getElementById('m-notes').value = m.notes || '';
+      } else {
+        // 次の会員番号を自動提案
+        const nextNum = String(appData.members.length + 1).padStart(3, '0');
+        const today = formatDateISO(new Date());
+        const nextYear = new Date();
+        nextYear.setFullYear(nextYear.getFullYear() + 1);
+
+        document.getElementById('modal-member-title').textContent = '新規会員登録';
+        document.getElementById('m-edit-original-id').value = '';
+        document.getElementById('m-id').value = `M${nextNum}`;
+        document.getElementById('m-name').value = '';
+        document.getElementById('m-kana').value = '';
+        document.getElementById('m-joinDate').value = today;
+        document.getElementById('m-expiryDate').value = formatDateISO(nextYear);
+        document.getElementById('m-childcare').value = 'なし';
+        document.getElementById('m-notes').value = '';
+      }
+      openModal('modal-member');
+    }
+
+    function submitMemberForm(e) {
+      e.preventDefault();
+      const origId = document.getElementById('m-edit-original-id').value;
+      const newId = document.getElementById('m-id').value.trim();
+
+      if (!origId && appData.members.some(m => m.id === newId)) {
+        showToast(`会員番号 ${newId} は既に登録されています`, 'error');
+        return;
+      }
+
+      const payload = {
+        id: newId,
+        name: document.getElementById('m-name').value.trim(),
+        kana: document.getElementById('m-kana').value.trim(),
+        joinDate: document.getElementById('m-joinDate').value,
+        expiryDate: document.getElementById('m-expiryDate').value,
+        hasChildcare: document.getElementById('m-childcare').value,
+        notes: document.getElementById('m-notes').value.trim()
+      };
+
+      if (origId) {
+        const idx = appData.members.findIndex(m => m.id === origId);
+        appData.members[idx] = payload;
+      } else {
+        appData.members.unshift(payload);
+      }
+
+      saveAppData();
+      closeModal('modal-member');
+      renderMembersTable();
+      showToast(`${payload.name} 様の会員情報を保存しました`, 'success');
+    }
+
+    function deleteMember(memberId) {
+      appData.members = appData.members.filter(m => m.id !== memberId);
+      saveAppData();
+      renderMembersTable();
+      showToast('会員データを削除しました', 'info');
+    }
+
+    /**
+     * =========================================================================
+     * 11. TAB 6: Googleスプレッドシート連携（GAS Webアプリ連携）
+     * =========================================================================
+     */
+    const GAS_TEMPLATE_CODE = `/**
+ * Studio Bloom ダンススクール運営管理システム連携用 Google Apps Script
+ * 
+ * 【セットアップ手順】
+ * 1. Googleスプレッドシートを新規作成し、「拡張機能」>「Apps Script」を開く
+ * 2. このコードをすべて貼り付けて保存する
+ * 3. 右上の「デプロイ」>「新しいデプロイ」をクリック
+ * 4. 種類の選択で「ウェブアプリ」を選び、以下を設定してデプロイ：
+ *    - 次のユーザーとして実行: 自分
+ *    - アクセスできるユーザー: 全員
+ * 5. 発行された「ウェブアプリ URL」をアプリ画面に貼り付けて保存する
+ */
+
+const SHEET_DEFS = {
+  members: { name: '会員', headers: ['id', 'name', 'kana', 'joinDate', 'expiryDate', 'hasChildcare', 'notes'] },
+  regularSlots: { name: 'レギュラー枠', headers: ['id', 'dayOfWeek', 'startTime', 'endTime', 'className', 'instructorId', 'hasChildcare', 'defaultCapacity'] },
+  overrides: { name: '当番調整', headers: ['id', 'date', 'slotId', 'type', 'newInstructorId', 'newStartTime', 'newEndTime', 'note'] },
+  events: { name: 'イベント', headers: ['id', 'title', 'date', 'time', 'type', 'color', 'memo'] },
+  attendances: { name: '出欠記録', headers: ['id', 'date', 'slotId', 'memberId', 'checkedInAt'] },
+  childcareBookings: { name: '保育予約', headers: ['id', 'date', 'slotId', 'memberId', 'status'] }
+};
+
+function getOrCreateSheet(ss, sheetName, headers) {
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#F1F5F9');
+  }
+  return sheet;
+}
+
+// 全6シートからJSONデータを読み込む (GET)
+function doGet(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const result = {};
+
+  Object.keys(SHEET_DEFS).forEach(key => {
+    const def = SHEET_DEFS[key];
+    const sheet = getOrCreateSheet(ss, def.name, def.headers);
+    const values = sheet.getDataRange().getValues();
+    if (values.length <= 1) {
+      result[key] = [];
+      return;
+    }
+    const headers = values[0];
+    result[key] = values.slice(1).map(row => {
+      const obj = {};
+      headers.forEach((h, i) => {
+        let val = row[i];
+        if (val instanceof Date) {
+          val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+        }
+        if (h === 'hasChildcare' && (val === true || val === 'true')) val = true;
+        if (h === 'hasChildcare' && (val === false || val === 'false')) val = false;
+        obj[h] = val;
+      });
+      return obj;
+    });
+  });
+
+  // 講師マスタ・定員設定もメタシートで保持
+  const metaSheet = getOrCreateSheet(ss, '_システム設定', ['key', 'json']);
+  const metaRows = metaSheet.getDataRange().getValues();
+  metaRows.slice(1).forEach(r => {
+    if (r[0] && r[1]) {
+      try { result[r[0]] = JSON.parse(r[1]); } catch (err) {}
+    }
+  });
+
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', data: result }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// アプリから送信されたJSONデータを全6シートへ一括保存 (POST: text/plain)
+function doPost(e) {
+  try {
+    const payload = JSON.parse(e.postData.contents);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    Object.keys(SHEET_DEFS).forEach(key => {
+      const def = SHEET_DEFS[key];
+      const sheet = getOrCreateSheet(ss, def.name, def.headers);
+      sheet.clearContents();
+      sheet.appendRow(def.headers);
+      sheet.getRange(1, 1, 1, def.headers.length).setFontWeight('bold').setBackground('#F1F5F9');
+
+      const list = payload[key] || [];
+      if (list.length > 0) {
+        const rows = list.map(item => def.headers.map(h => item[h] !== undefined ? item[h] : ''));
+        sheet.getRange(2, 1, rows.length, def.headers.length).setValues(rows);
+      }
+    });
+
+    // インストラクター・日別定員の保存
+    const metaSheet = getOrCreateSheet(ss, '_システム設定', ['key', 'json']);
+    metaSheet.clearContents();
+    metaSheet.appendRow(['key', 'json']);
+    if (payload.instructors) metaSheet.appendRow(['instructors', JSON.stringify(payload.instructors)]);
+    if (payload.dailyCapacities) metaSheet.appendRow(['dailyCapacities', JSON.stringify(payload.dailyCapacities)]);
+
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok', updatedAt: new Date().toISOString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+    function renderGasTab() {
+      document.getElementById('gas-url-input').value = gasConfig.url || '';
+      document.getElementById('gas-autosync-toggle').checked = !!gasConfig.autoSync;
+      document.getElementById('gas-script-code').textContent = GAS_TEMPLATE_CODE;
+    }
+
+    function updateSyncStatusUI(state = 'local', customLabel = '') {
+      const dot = document.getElementById('sync-dot');
+      const text = document.getElementById('sync-text');
+
+      if (!gasConfig.url) {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        text.textContent = 'ローカル保存中';
+        return;
+      }
+
+      if (state === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+        text.textContent = customLabel || '同期中...';
+      } else if (state === 'synced') {
+        dot.className = 'w-2 h-2 rounded-full bg-teal-500';
+        text.textContent = customLabel || 'Sheets連携済';
+      } else if (state === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        text.textContent = customLabel || '同期エラー';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-teal-500';
+        text.textContent = gasConfig.autoSync ? '自動同期ON' : 'Sheets接続設定済';
+      }
+    }
+
+    function saveGasSettings(showMsg = false) {
+      gasConfig.url = document.getElementById('gas-url-input').value.trim();
+      gasConfig.autoSync = document.getElementById('gas-autosync-toggle').checked;
+      localStorage.setItem(GAS_CONFIG_KEY, JSON.stringify(gasConfig));
+      updateSyncStatusUI();
+      if (showMsg) {
+        showToast('スプレッドシート連携設定を保存しました', 'success');
+      }
+    }
+
+    function copyGasCode() {
+      const textarea = document.createElement('textarea');
+      textarea.value = GAS_TEMPLATE_CODE;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      textarea.remove();
+      showToast('GASコードをクリップボードにコピーしました！', 'success');
+    }
+
+    // CORS回避のため text/plain;charset=utf-8 でJSON文字列をPOST送信
+    async function saveToGoogleSheets(isSilent = false) {
+      if (!gasConfig.url) {
+        if (!isSilent) showToast('先にGAS WebアプリURLを入力・保存してください', 'warning');
+        return;
+      }
+      updateSyncStatusUI('syncing', '保存送信中...');
+      try {
+        const res = await fetch(gasConfig.url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify(appData)
+        });
+        const json = await res.json();
+        if (json.status === 'ok') {
+          updateSyncStatusUI('synced', 'Sheets保存完了');
+          if (!isSilent) showToast('Googleスプレッドシートの6シートへ全データを保存しました！', 'success');
+        } else {
+          throw new Error(json.message || 'Unknown GAS error');
+        }
+      } catch (err) {
+        console.error(err);
+        updateSyncStatusUI('error', '送信エラー');
+        if (!isSilent) showToast('スプレッドシートへの保存に失敗しました（URLとデプロイ権限を確認してください）', 'error');
+      }
+    }
+
+    let bgSyncTimer = null;
+    function syncToGasBackground() {
+      clearTimeout(bgSyncTimer);
+      bgSyncTimer = setTimeout(() => {
+        saveToGoogleSheets(true);
+      }, 800);
+    }
+
+    async function loadFromGoogleSheets() {
+      if (!gasConfig.url) {
+        showToast('先にGAS WebアプリURLを入力・保存してください', 'warning');
+        return;
+      }
+      updateSyncStatusUI('syncing', '読込中...');
+      try {
+        const res = await fetch(gasConfig.url);
+        const json = await res.json();
+        if (json.status === 'ok' && json.data) {
+          const d = json.data;
+          if (Array.isArray(d.members) && d.members.length > 0) appData.members = d.members;
+          if (Array.isArray(d.regularSlots) && d.regularSlots.length > 0) appData.regularSlots = d.regularSlots;
+          if (Array.isArray(d.overrides)) appData.overrides = d.overrides;
+          if (Array.isArray(d.events)) appData.events = d.events;
+          if (Array.isArray(d.attendances)) appData.attendances = d.attendances;
+          if (Array.isArray(d.childcareBookings)) appData.childcareBookings = d.childcareBookings;
+          if (Array.isArray(d.instructors) && d.instructors.length > 0) appData.instructors = d.instructors;
+          if (d.dailyCapacities) appData.dailyCapacities = d.dailyCapacities;
+
+          saveAppData(false);
+          switchTab(currentTab);
+          updateSyncStatusUI('synced', 'Sheets読込完了');
+          showToast('スプレッドシートから最新データを読み込みました！', 'success');
+        } else {
+          throw new Error('Invalid GAS response');
+        }
+      } catch (err) {
+        console.error(err);
+        updateSyncStatusUI('error', '読込エラー');
+        showToast('スプレッドシートからの読込に失敗しました', 'error');
+      }
+    }
+
+    function manualSyncNow() {
+      saveToGoogleSheets(false);
+    }
+
+    function resetDemoData() {
+      appData = getDefaultData();
+      saveAppData(false);
+      switchTab(currentTab);
+      showToast('初期デモデータにリセットしました', 'info');
+    }
+
+    /**
+     * =========================================================================
+     * 12. アプリケーション初期化
+     * =========================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      updateNavCounts();
+      updateSyncStatusUI();
+      switchTab('attendance');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
